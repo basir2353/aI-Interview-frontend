@@ -2,7 +2,7 @@
  * Backend origin for API, WebSocket, and static uploads.
  * Prefer env vars; fall back to known production URLs on Vercel.
  */
-const PRODUCTION_BACKEND = 'https://ai-interview-backend-production-e046.up.railway.app';
+const PRODUCTION_BACKEND = 'https://ai-interview-backend-production-0429f361.up.railway.app';
 const LOCAL_BACKEND = 'http://localhost:4000';
 
 function stripTrailingSlash(url: string): string {

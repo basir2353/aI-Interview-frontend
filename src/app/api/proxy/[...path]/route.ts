@@ -8,9 +8,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getBackendOrigin } from '@/lib/backendOrigin';
 
 const API_PREFIX = '/api/v1';
-// Vercel Pro allows up to 60s; Hobby caps at 10s — keep under platform limit.
+// Vercel Pro allows up to 60s; Hobby caps at ~10s — keep under platform limit.
 export const maxDuration = 60;
-const FETCH_TIMEOUT_MS = 55_000;
+// Prefer failing before the platform kills the function so the client gets a clear JSON 504.
+const FETCH_TIMEOUT_MS = process.env.VERCEL ? 9_000 : 55_000;
 
 function getPath(params: { path?: string[] }): string[] {
   return Array.isArray(params.path) ? params.path : [];

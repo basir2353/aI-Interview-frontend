@@ -483,6 +483,24 @@ export const api = {
   publicUploadResume(file: File) {
     const form = new FormData();
     form.append('resume', file);
+    // Bypass Vercel /api/proxy — multipart uploads often hit Hobby 10s / 504 timeouts.
+    const directOrigin = (
+      process.env.NEXT_PUBLIC_API_URL ||
+      process.env.NEXT_PUBLIC_WS_URL ||
+      ''
+    ).replace(/\/$/, '');
+    if (typeof window !== 'undefined' && directOrigin) {
+      return fetch(`${directOrigin}/api/v1/public/jobs/resume-upload`, {
+        method: 'POST',
+        body: form,
+      }).then(async (res) => {
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: res.statusText }));
+          throw new Error((err as { error?: string }).error || res.statusText);
+        }
+        return res.json() as Promise<{ resumeUrl: string; fileName: string }>;
+      });
+    }
     return request<{ resumeUrl: string; fileName: string }>('/public/jobs/resume-upload', {
       method: 'POST',
       body: form,
