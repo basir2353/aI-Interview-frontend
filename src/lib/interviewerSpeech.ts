@@ -124,7 +124,8 @@ export async function speakInterviewerText(
   const interviewLang = resolveInterviewLanguageCode(options?.lang);
   const synthesisLang = resolveSynthesisLang(options?.lang);
 
-  const serverTimeoutMs = Math.min(120000, estimateInterviewerSpeechDurationMs(trimmed) + 15000);
+  // Keep this short: Edge TTS on Railway often hangs; Vercel proxy 504s at ~10s.
+  const serverTimeoutMs = 9_000;
 
   try {
     await Promise.race([

@@ -2,6 +2,25 @@ import type { InterviewLanguageCode } from '@/lib/interviewLanguages';
 import type { InterviewerPersona } from '@/types';
 import { normalizeInterviewLanguage } from '@/lib/interviewLanguages';
 import { CLOUD_TTS_PLAYBACK_RATE } from '@/lib/ttsConfig';
+import { getBackendOrigin } from '@/lib/backendOrigin';
+
+/** Prefer direct Railway TTS — Vercel /api/proxy hits Hobby ~10s 504s. */
+function getTtsUrl(): string {
+  if (typeof window === 'undefined') return '/api/proxy/ai/tts';
+  const origin = (
+    process.env.NEXT_PUBLIC_API_URL ||
+    process.env.NEXT_PUBLIC_WS_URL ||
+    getBackendOrigin()
+  ).replace(/\/$/, '');
+  if (origin && !origin.includes('localhost') && !origin.includes('127.0.0.1')) {
+    return `${origin}/api/v1/ai/tts`;
+  }
+  // Local dev: same-origin proxy → local backend
+  return '/api/proxy/ai/tts';
+}
+
+/** Fail fast so browser SpeechSynthesis can take over. */
+export const SERVER_TTS_FETCH_TIMEOUT_MS = 8_000;
 
 const TTS_SPEAKING_EVENT = 'intervion-tts-speaking';
 
@@ -75,11 +94,24 @@ export async function fetchServerTtsAudio(
     language: lang,
   };
   if (persona) body.persona = persona === 'zara' ? 'zara' : 'ethan';
-  const res = await fetch('/api/proxy/ai/tts', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), SERVER_TTS_FETCH_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch(getTtsUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } catch (e) {
+    window.clearTimeout(timeoutId);
+    if (e instanceof Error && e.name === 'AbortError') {
+      throw new Error('TTS request timed out');
+    }
+    throw e;
+  }
+  window.clearTimeout(timeoutId);
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
     throw new Error((err as { error?: string }).error || 'TTS request failed');
